@@ -64,6 +64,8 @@ app.UseExceptionHandler(handler => handler.Run(async http =>
 app.UseStatusCodePages(async ctx => await Results.Problem(statusCode: ctx.HttpContext.Response.StatusCode, title: "İstek tamamlanamadı.").ExecuteAsync(ctx.HttpContext));
 app.UseSerilogRequestLogging();
 app.UseCors();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseRateLimiter();
 app.Use(async (ctx, next) =>
 {
@@ -81,16 +83,21 @@ app.Use(async (ctx, next) =>
 });
 app.UseSwagger();
 app.UseSwaggerUI(o => o.SwaggerEndpoint("/swagger/v1/swagger.json", "Türkçe API v1"));
+
 app.MapControllers();
+
 app.MapGet("/saglik", async (Veritabani db, CancellationToken ct) =>
-    await db.Database.CanConnectAsync(ct) ? Results.Ok(new { durum = "Hazır" }) : Results.Problem(statusCode: 503, title: "Veritabanına erişilemiyor."));
+    await db.Database.CanConnectAsync(ct)
+        ? Results.Ok(new { durum = "Hazır" })
+        : Results.Problem(statusCode: 503, title: "Veritabanına erişilemiyor."));
+
+app.MapFallbackToFile("index.html");
+
 if (args.Contains("--goc"))
 {
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<Veritabani>().Database.MigrateAsync();
     return;
 }
-app.Run();
-[AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)] public sealed class YonetimAttribute : Attribute { }
-public partial class Program { }
 
+app.Run();
