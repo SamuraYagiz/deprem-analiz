@@ -29,7 +29,7 @@ Bu sınıfların anlamı proje içindeki inceleme önceliğidir. Henüz gözlems
 
 Bir olayın birden fazla hesabı olabilir. Sağlayıcı + kaynak olay kimliği benzersizdir. Her hesap, girdileri ve sınıf tanımını o andaki sürümüyle JSON olarak saklar. Bir uyarının bileşik yabancı anahtarı onu doğru olay ve hesaba bağlar. Her olay/kural çifti benzersizdir. Bina başına çok sayıda belge değerlendirmesi saklanabilir. Olaylar, hesaplar, uyarılar, binalar, incelemeler ve işlem izi ayrı tablolardadır. Bina envanteri sürümün tek belgesi olarak JSON şeklinde saklanır. Saatler UTC olarak yazılır. Dosyadaki bölge ve sınıf tanımları dağıtımla sürümlenir.
 
-Kayıt isteği doğrulanır, hesap ve sınıf belirlenir, uyarı kuralı çalışır. Olay, sonuç, gerekiyorsa uyarı ve işlem izi tek SQL işlemi içinde yazılır. Başarılı her olayın hesaplaması vardır. PUT yeni hesap geçmişi üretir. Aynı politikada aynı seviyeye dönüş mevcut uyarıyı korur. Uyarı onayı tekrarlanabilir. Sağlayıcı adı manuel veri kökeni beyanıdır. AFAD ve USGS bağlantısı etkin değildir.
+Kayıt isteği doğrulanır, hesap ve sınıf belirlenir, uyarı kuralı çalışır. Olay, sonuç, gerekiyorsa uyarı ve işlem izi tek SQL işlemi içinde yazılır. Başarılı her olayın hesaplaması vardır. PUT yeni hesap geçmişi üretir. Aynı politikada aynı seviyeye dönüş mevcut uyarıyı korur. Uyarı onayı tekrarlanabilir. Sağlayıcı adı veri kökenini belirtir. AFAD ve USGS sağlayıcıları sunucu tarafında periyodik olarak eşitlenir; aynı sağlayıcı olay kimliği yeniden geldiğinde kayıt çoğaltılmaz, sağlayıcı olayı güncellediyse yeni bir hesap geçmişi oluşturulur.
 
 ## Windows üzerinde kurulum
 
@@ -80,7 +80,11 @@ dotnet test -c Release --no-build
 
 Testler LocalDB üzerinde benzersiz isimli geçici veritabanı açıp kaldırır. Başka sunucuda `TEST_SQL` ile test veritabanı oluşturma ve silme yetkisi olan bir test bağlantısı verilebilir. GitHub Actions Windows üzerinde aynı SQL Server testlerini çalıştırır.
 
-## Sınırlamalar ve sonraki çalışmalar
+## Canlı deprem katalogları
 
-Denetimli sağlayıcı entegrasyonu, olay bazında bağımsız kalibrasyon, belirsizlik aralıkları, kurumsal kimlik sağlayıcısı ve mühendis onaylı yapısal analiz ileriki çalışma alanlarıdır. Bu sürüm otomatik veri çekmez, dışarıya bildirim göndermez ve bina performans hesabı yapmaz. Canlı dağıtım için barındırma sağlayıcısının ve SQL hizmetinin ayrıca yetkilendirilmesi gerekir.
+API başladığında sunucu tarafındaki arka plan hizmeti AFAD ve USGS kataloglarından Türkiye sınırlarını kapsayan olayları alır. İlk eşitleme son 30 günü tarar; sonraki turlarda son eşitleme zamanından geriye dönük beş dakikalık örtüşme kullanılır. Her iki kaynakta da en az 1,0 büyüklüğündeki olaylar istenir. Eşitleme yaklaşık dakikada bir tekrarlanır. AFAD'ın güncel servisi tek istekte en fazla 1.000 olay döndürür; USGS isteği 2.000 olayla sınırlıdır. Kaynak erişilemezse uygulama çalışmaya devam eder ve ilgili sağlayıcı sonraki turda yeniden denenir. Olaylar sağlayıcı adı ve kaynak kimliğiyle saklanır; AFAD ve USGS'nin aynı fiziksel olayı ayrı katalog kaydı olarak sunması mümkündür.
+
+AFAD ve USGS katalogları büyüklük, çözüm zamanı, konum ve derinlik bakımından farklılaşabilir. Sağlayıcı kayıtları ham katalog verisidir; uygulamanın proje tahmini, resmî deprem şiddeti veya hasar ölçümü değildir. Proje uyarıları yalnızca kayıtlı olayın mevcut deneysel model sonucu yapılandırılmış eşik seviyesine ulaştığında oluşturulur. Dolayısıyla katalog dolu olsa bile uyarı listesi boş kalabilir. Uygulama dışarıya resmî acil durum bildirimi göndermez ve bina performans hesabı yapmaz.
+
+Olay bazında bağımsız kalibrasyon, belirsizlik aralıkları, kurumsal kimlik sağlayıcısı ve mühendis onaylı yapısal analiz sonraki çalışma alanlarıdır. Canlı dağıtım için barındırma sağlayıcısının ve SQL hizmetinin ayrıca yetkilendirilmesi gerekir.
 

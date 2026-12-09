@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net;
 using System.Net.Http.Json;
 using Deprem.Application;
@@ -22,7 +23,8 @@ public sealed class Sunucu : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Deprem"] = sql.ConnectionString,
-            ["YonetimAnahtari"] = Anahtar
+            ["YonetimAnahtari"] = Anahtar,
+            ["DepremSenkron:Etkin"] = "false"
         }));
     }
     public async Task InitializeAsync()
@@ -66,6 +68,42 @@ public class ApiTests(Sunucu app) : IClassFixture<Sunucu>
         Assert.Equal((await ilk.Content.ReadFromJsonAsync<Kayit<Uyari>>())!.Veri.OnayZamani,
             (await ikinci.Content.ReadFromJsonAsync<Kayit<Uyari>>())!.Veri.OnayZamani);
     }
+    [Fact]
+    public async Task DepremKataloguAramaFiltreVeSayfalama()
+    {
+        using var c = Yonetim();
+        var simdi = DateTimeOffset.UtcNow;
+        var olaylar = new[]
+        {
+            new Olay(new(2.5, 7, "TR"), "ML", 38, 37, "KatalogTest Göksun Kahramanmaraş", simdi.AddMinutes(-3), "AFAD", "katalog-1"),
+            new Olay(new(4.8, 12, "TR"), "ML", 39, 39, "KatalogTest Ovacık Tunceli", simdi.AddMinutes(-2), "USGS", "katalog-2"),
+            new Olay(new(6.1, 9, "TR"), "Mw", 38, 38, "KatalogTest Elbistan Kahramanmaraş", simdi.AddMinutes(-1), "AFAD", "katalog-3")
+        };
+
+        foreach (var olay in olaylar)
+            Assert.Equal(HttpStatusCode.Created, (await c.PostAsJsonAsync(Api + "/depremler", olay)).StatusCode);
+
+        using var sayfa1 = JsonDocument.Parse(await (await c.GetAsync(Api + "/depremler/katalog?arama=KatalogTest&sayfa=1&adet=2")).Content.ReadAsStringAsync());
+        Assert.Equal(3, sayfa1.RootElement.GetProperty("toplamKayit").GetInt32());
+        Assert.Equal(2, sayfa1.RootElement.GetProperty("kayitlar").GetArrayLength());
+        Assert.Equal(2, sayfa1.RootElement.GetProperty("toplamSayfa").GetInt32());
+
+        using var sayfa2 = JsonDocument.Parse(await (await c.GetAsync(Api + "/depremler/katalog?arama=KatalogTest&sayfa=2&adet=2")).Content.ReadAsStringAsync());
+        Assert.Equal(1, sayfa2.RootElement.GetProperty("kayitlar").GetArrayLength());
+
+        using var saglayici = JsonDocument.Parse(await (await c.GetAsync(Api + "/depremler/katalog?arama=KatalogTest&saglayici=USGS")).Content.ReadAsStringAsync());
+        Assert.Equal(1, saglayici.RootElement.GetProperty("toplamKayit").GetInt32());
+
+        using var arama = JsonDocument.Parse(await (await c.GetAsync(Api + "/depremler/katalog?arama=KatalogTest%20Ovacık")).Content.ReadAsStringAsync());
+        Assert.Equal(1, arama.RootElement.GetProperty("toplamKayit").GetInt32());
+
+        using var buyukluk = JsonDocument.Parse(await (await c.GetAsync(Api + "/depremler/katalog?arama=KatalogTest&buyuklukMin=5&buyuklukMax=7")).Content.ReadAsStringAsync());
+        Assert.Equal(1, buyukluk.RootElement.GetProperty("toplamKayit").GetInt32());
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await c.GetAsync(Api + "/depremler/katalog?buyuklukMin=7&buyuklukMax=5")).StatusCode);
+    }
+
     [Fact]
     public async Task BinaAkisi()
     {

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
+using Deprem.Application;
 using Deprem.Domain;
 using Deprem.Infrastructure;
 using FluentValidation;
@@ -39,6 +40,23 @@ foreach (var bolge in bolgeler) Model.Dogrula(bolge);
 if (bolgeler.Length == 0 || bolgeler.DistinctBy(x => x.Kod).Count() != bolgeler.Length) throw new InvalidDataException("Bölge kodları geçersiz.");
 b.Services.AddSingleton(new Katalog(bolgeler));
 b.Services.AddSingleton<OlayKontrol>();
+b.Services.AddScoped<OlayKayitServisi>();
+b.Services.AddHttpClient("AFAD", client =>
+{
+    client.BaseAddress = new Uri("https://servisnet.afad.gov.tr/");
+    client.Timeout = TimeSpan.FromSeconds(25);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("DepremAnalizPlatform/1.0");
+});
+b.Services.AddHttpClient("USGS", client =>
+{
+    client.BaseAddress = new Uri("https://earthquake.usgs.gov/");
+    client.Timeout = TimeSpan.FromSeconds(25);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("DepremAnalizPlatform/1.0");
+});
+b.Services.AddScoped<IOlaySaglayici, AfadSaglayici>();
+b.Services.AddScoped<IOlaySaglayici, UsgsSaglayici>();
+if (b.Configuration.GetValue("DepremSenkron:Etkin", true))
+    b.Services.AddHostedService<DepremSenkronServisi>();
 b.Services.AddSingleton<YapiKontrol>();
 b.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(b.Configuration.GetSection("IzinliKokenler").Get<string[]>() ?? []).AllowAnyHeader().AllowAnyMethod()));
 b.Services.AddRateLimiter(o =>
